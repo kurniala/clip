@@ -33,8 +33,10 @@ async function send(s){ await cmd.writeValueWithResponse(enc.encode(s)); }
 async function load(){
   const v = await state.readValue();
   const txt = dec.decode(v).trim();
-  if (!txt) { $('st').textContent = 'Connected, but the clip sent an empty list'; return; }
+  log('read ' + v.byteLength + ' bytes: ' + JSON.stringify(txt.slice(0, 80)));
+  if (!txt) { $('st').textContent = 'Connected, but the clip sent an empty list'; return false; }
   render(txt.split('\n'));
+  return true;
 }
 
 function el(tag, props, kids){
@@ -94,8 +96,7 @@ $('c').onclick = async () => {
     state = await svc.getCharacteristic(STATE);
     log('5. found characteristics');
     $('st').textContent = 'Connected to ' + (dev.name || 'clip');
-    await load();
-    log('6. list loaded');
+    if (await load()) log('6. list shown');
   } catch(e) { log('Stopped: ' + e.name + ' - ' + e.message); err(e); }
 };
 </script></body></html>
