@@ -31,7 +31,9 @@ async function send(s){ await cmd.writeValueWithResponse(enc.encode(s)); }
 
 async function load(){
   const v = await state.readValue();
-  render(dec.decode(v).trim().split('\n'));
+  const txt = dec.decode(v).trim();
+  if (!txt) { $('st').textContent = 'Connected, but the clip sent an empty list'; return; }
+  render(txt.split('\n'));
 }
 
 function el(tag, props, kids){
@@ -74,7 +76,7 @@ function err(e){ $('st').textContent = 'Error: ' + e.message; }
 $('c').onclick = async () => {
   try {
     $('st').textContent = 'Choose your clip (HairClip)...';
-    const dev = await navigator.bluetooth.requestDevice({acceptAllDevices:true, optionalServices:[SVC]});
+    const dev = await navigator.bluetooth.requestDevice({filters:[{services:[SVC]},{namePrefix:'Hair'}], optionalServices:[SVC]});
     dev.addEventListener('gattserverdisconnected', () => { $('st').textContent = 'Disconnected'; });
     const srv = await dev.gatt.connect();
     const svc = await srv.getPrimaryService(SVC);
