@@ -59,7 +59,7 @@ function render(L){
       row = el('div', {className:'row'}, [on, el('span', {className:'name', textContent:p[0]}), show]);
     } else {
       const col = el('input', {type:'color', value:'#' + p[0]});
-      const txt = el('input', {type:'text', maxLength:22, value:p.slice(2).join('|')});
+      const txt = el('input', {type:'text', maxLength:60, value:p.slice(2).join('|')});
       const go = el('button', {textContent:'Show'});
       go.onclick = async () => {
         const t = txt.value.replace(/[|\n]/g, ' ');
