@@ -19,6 +19,7 @@ input[type=checkbox]{width:22px;height:22px}
 <button id="c">Connect</button>
 <div id="st">Not connected</div>
 <div id="list"></div>
+<pre id="log" style="font-size:12px;white-space:pre-wrap;opacity:.8"></pre>
 <script>
 const SVC='7a1c0001-4b5e-4c0a-9d3e-5b6f7a8b9c0d',
       CMD='7a1c0002-4b5e-4c0a-9d3e-5b6f7a8b9c0d',
@@ -73,17 +74,28 @@ function render(L){
 
 function err(e){ $('st').textContent = 'Error: ' + e.message; }
 
+function log(m){ $('log').textContent += m + '\n'; }
+window.onerror = (m) => log('JS error: ' + m);
+
 $('c').onclick = async () => {
+  $('log').textContent = '';
   try {
+    if (!navigator.bluetooth) { log('This browser has no Web Bluetooth. Open the page in Chrome.'); return; }
     $('st').textContent = 'Choose your clip (HairClip)...';
+    log('1. asking for device');
     const dev = await navigator.bluetooth.requestDevice({filters:[{services:[SVC]},{namePrefix:'Hair'}], optionalServices:[SVC]});
+    log('2. picked ' + (dev.name || 'unnamed'));
     dev.addEventListener('gattserverdisconnected', () => { $('st').textContent = 'Disconnected'; });
     const srv = await dev.gatt.connect();
+    log('3. connected');
     const svc = await srv.getPrimaryService(SVC);
+    log('4. found service');
     cmd = await svc.getCharacteristic(CMD);
     state = await svc.getCharacteristic(STATE);
+    log('5. found characteristics');
     $('st').textContent = 'Connected to ' + (dev.name || 'clip');
     await load();
-  } catch(e) { err(e); }
+    log('6. list loaded');
+  } catch(e) { log('Stopped: ' + e.name + ' - ' + e.message); err(e); }
 };
 </script></body></html>
