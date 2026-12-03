@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hair clip</title>
+<style>
+:root{--bg:#fdf6ff;--card:#fff;--ink:#222;--line:#e6d9ee;--acc:#c040d0}
+@media(prefers-color-scheme:dark){:root{--bg:#17121a;--card:#241c29;--ink:#f3eaf7;--line:#3a2d42}}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+h1{font-size:20px;margin:0 0 12px}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--acc);color:#fff}
+.row{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.name{flex:1;font-weight:600}
+input[type=text]{flex:1;min-width:0;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink)}
+input[type=color]{width:40px;height:40px;border:0;padding:0;background:none}
+input[type=checkbox]{width:22px;height:22px}
+#st{font-size:14px;opacity:.7;margin:8px 0}
+</style></head><body>
+<h1>Hair clip</h1>
+<button id="c">Connect</button>
+<div id="st">Not connected</div>
+<div id="list"></div>
+<script>
+const SVC='7a1c0001-4b5e-4c0a-9d3e-5b6f7a8b9c0d',
+      CMD='7a1c0002-4b5e-4c0a-9d3e-5b6f7a8b9c0d',
+      STATE='7a1c0003-4b5e-4c0a-9d3e-5b6f7a8b9c0d';
+let cmd, state;
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+async function send(s){ await cmd.writeValueWithResponse(enc.encode(s)); }
+
+async function load(){
+  const v = await state.readValue();
+  render(dec.decode(v).trim().split('\n'));
+}
+
+function el(tag, props, kids){
+  const e = Object.assign(document.createElement(tag), props || {});
+  (kids || []).forEach(k => e.append(k));
+  return e;
+}
+
+function render(L){
+  const B = +L[0], list = $('list');
+  list.innerHTML = '';
+  L.slice(1).forEach((ln, k) => {
+    const p = ln.split('|');
+    const on = el('input', {type:'checkbox', checked:p[1] === '1'});
+    on.onchange = () => send('T|' + k + '|' + (on.checked ? 1 : 0)).catch(err);
+    let row;
+    if (k < B) {
+      const show = el('button', {textContent:'Show'});
+      show.onclick = () => send('S|' + k).catch(err);
+      row = el('div', {className:'row'}, [on, el('span', {className:'name', textContent:p[0]}), show]);
+    } else {
+      const col = el('input', {type:'color', value:'#' + p[0]});
+      const txt = el('input', {type:'text', maxLength:22, value:p.slice(2).join('|')});
+      const go = el('button', {textContent:'Show'});
+      go.onclick = async () => {
+        const t = txt.value.replace(/[|\n]/g, ' ');
+        try {
+          await send('M|' + (k - B) + '|' + col.value.slice(1) + '|' + t);
+          await send('S|' + k);
+        } catch(e) { err(e); }
+      };
+      row = el('div', {className:'row'}, [on, col, txt, go]);
+    }
+    list.append(row);
+  });
+}
+
+function err(e){ $('st').textContent = 'Error: ' + e.message; }
+
+$('c').onclick = async () => {
+  try {
+    $('st').textContent = 'Choose your clip (HairClip)...';
+    const dev = await navigator.bluetooth.requestDevice({acceptAllDevices:true, optionalServices:[SVC]});
+    dev.addEventListener('gattserverdisconnected', () => { $('st').textContent = 'Disconnected'; });
+    const srv = await dev.gatt.connect();
+    const svc = await srv.getPrimaryService(SVC);
+    cmd = await svc.getCharacteristic(CMD);
+    state = await svc.getCharacteristic(STATE);
+    $('st').textContent = 'Connected to ' + (dev.name || 'clip');
+    await load();
+  } catch(e) { err(e); }
+};
+</script></body></html>
